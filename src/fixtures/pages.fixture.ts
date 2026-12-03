@@ -3,12 +3,14 @@ import { LoginPage } from "../pages/LoginPage"
 import { AccountPage } from '../pages/AccountPage';
 import { HomePage } from '../pages/HomePage';
 import { ProductsPage } from '../pages/ProductsPage';
+import { SearchResultsPage } from '../pages/SearchResultsPage';
 
 type PageObjects = {
     loginPage: LoginPage,
     accountPage: AccountPage,
     homePage: HomePage,
-    productsPage: ProductsPage
+    productsPage: ProductsPage,
+    searchResultsPage: SearchResultsPage
 }
 
 export const test = base.extend<PageObjects>({
@@ -23,5 +25,8 @@ export const test = base.extend<PageObjects>({
     },
     productsPage: async({ page }, use) => {
         await use(new ProductsPage(page))
+    },
+    searchResultsPage: async({ page }, use) => {
+        await use(new SearchResultsPage(page))
     },
 });
