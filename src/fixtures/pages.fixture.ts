@@ -4,13 +4,19 @@ import { AccountPage } from '../pages/AccountPage';
 import { HomePage } from '../pages/HomePage';
 import { ProductsPage } from '../pages/ProductsPage';
 import { SearchResultsPage } from '../pages/SearchResultsPage';
+import { RegisterPage } from '../pages/RegisterPage';
+import { ProductDetailPage } from '../pages/ProductDetailPage';
+import { SizeGuidePage } from '../pages/SizeGuidePage';
 
 type PageObjects = {
     loginPage: LoginPage,
     accountPage: AccountPage,
     homePage: HomePage,
     productsPage: ProductsPage,
-    searchResultsPage: SearchResultsPage
+    searchResultsPage: SearchResultsPage,
+    registerPage: RegisterPage,
+    productDetailPage: ProductDetailPage,
+    sizeGuidePage: SizeGuidePage
 }
 
 export const test = base.extend<PageObjects>({
@@ -28,5 +34,14 @@ export const test = base.extend<PageObjects>({
     },
     searchResultsPage: async({ page }, use) => {
         await use(new SearchResultsPage(page))
+    },
+    registerPage: async({ page }, use) => {
+        await use(new RegisterPage(page))
+    },
+    productDetailPage: async({ page }, use) => {
+        await use(new ProductDetailPage(page))
+    },
+    sizeGuidePage: async({ page }, use) => {
+        await use(new SizeGuidePage(page))
     },
 });
