@@ -1,3 +1,4 @@
+import { epic, feature, story, severity, description, Severity } from 'allure-js-commons';
 import { test } from "../src/fixtures/pages.fixture";
 import { users } from "../src/utils/users";
 
@@ -10,11 +11,23 @@ test.describe('as an existing customer', { tag: '@existing-customer'}, () => {
     });
 
     test('strict mode: "Add to cart" buttion matches 12 buttons and click refuses to guess', { tag: ['@smoke', '@strict-mode']}, async ({ productsPage }) => {
+        await epic('Product Catalog');
+        await feature('Product List');
+        await story('Add to cart button is resolved unambiguously');
+        await severity(Severity.NORMAL);
+        await description('Verifies strict mode refuses an ambiguous \'Add to cart\' locator and a scoped locator matches one button.');
+
         await productsPage.expectAddToCartRefusesToGuess(12);
         await productsPage.expectOneAddToCartButton('Bike Helmet');
     });
 
     test('filter: hasText matches a substring (2 mugs)', { tag: ['@regression', '@filer'] }, async ({ productsPage, searchResultsPage }) => {
+        await epic('Product Catalog');
+        await feature('Search');
+        await story('Search results are filtered by text');
+        await severity(Severity.NORMAL);
+        await description('Verifies locator filters (hasText, has, hasNotText) narrow down mug search results correctly.');
+
         await productsPage.header.search('mug');
         await searchResultsPage.expectLoadedFor('mug');
         await searchResultsPage.expectResultCards(2);

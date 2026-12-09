@@ -1,3 +1,4 @@
+import { epic, feature, story, severity, description, Severity } from 'allure-js-commons';
 import path from "path";
 import { test } from "../src/fixtures/pages.fixture";
 import { users } from "../src/utils/users";
@@ -14,6 +15,12 @@ test.describe('as an existing customer @existing-customer', () => {
         homePage,
         productsPage
     }) => {
+        await epic('Product Catalog');
+        await feature('Category Navigation');
+        await story('Customer opens a category from the hover menu');
+        await severity(Severity.NORMAL);
+        await description('Verifies the Products category menu appears only on hover and a category opens its filtered list.');
+
         await test.step('Open the homepage: the category menu is hidden', async () => {
             await homePage.open();
             await homePage.header.expectCategoryMenuHidden();
@@ -37,6 +44,12 @@ test.describe('as a new customer @new-customer', () => {
     });
 
     test('upload: a new customer uploads a profile picture', async({ accountPage }) => {
+        await epic('Account');
+        await feature('Profile Picture');
+        await story('New customer uploads a profile picture');
+        await severity(Severity.NORMAL);
+        await description('Verifies a new customer can upload a profile picture and it is shown on the account page.');
+
         const filePath = path.resolve(__dirname, '../src/data/files/1000_F_961697523_EFd1m8P4tdcwB0TYvlQAagqKR1xHSuwk.webp')
         await test.step('No profile picture yet', async () => {
             await accountPage.expectNoProfilePicture();

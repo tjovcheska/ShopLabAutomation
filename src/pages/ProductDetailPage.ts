@@ -4,11 +4,16 @@ import { SizeGuidePage } from "./SizeGuidePage";
 
 export class ProductDetailPage extends BasePage {
     readonly sizeGuideLink: Locator;
+    readonly quantityInput: Locator;
+    readonly addToCartButton: Locator;
 
     constructor(page: Page) {
         super(page);
 
         this.sizeGuideLink = this.page.getByRole('link', { name: 'Size guide' });
+        const main = page.getByRole('main');
+        this.quantityInput = main.getByRole('spinbutton', { name: 'Quantity' });
+        this.addToCartButton = main.getByRole('button', { name: 'Add to cart' });
     }
 
     async open(slug: string): Promise<void> {
@@ -19,6 +24,11 @@ export class ProductDetailPage extends BasePage {
         const newTabPromise = this.page.context().waitForEvent('page');
         await this.sizeGuideLink.click();
         return new SizeGuidePage(await newTabPromise);
+    }
+
+    async addToCart(quantity = 1): Promise<void> {
+        await this.quantityInput.fill(String(quantity));
+        await this.addToCartButton.click();
     }
 
     async expectOpenTabs(count: number): Promise<void> {

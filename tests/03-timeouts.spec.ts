@@ -1,3 +1,4 @@
+import { epic, feature, story, severity, description, Severity } from 'allure-js-commons';
 import { test as pagesTest } from '../src/fixtures/pages.fixture';
 import { ProductsPage } from '../src/pages/ProductsPage';
 import { expect } from '@playwright/test';
@@ -7,10 +8,22 @@ pagesTest.describe('navigation timeout', () => {
     pagesTest.use({ navigationTimeout: 3000 });
 
     pagesTest.fail('FAIL: goto() fails when the page takes longer than navigatyionTimepout', async ( {page} ) => {
+        await epic('Timeouts');
+        await feature('Navigation Timeout');
+        await story('Navigation exceeds navigationTimeout');
+        await severity(Severity.MINOR);
+        await description('Expected failure: goto() times out when the page loads slower than the configured navigationTimeout.');
+
         await page.goto('/products?delay=6000', { waitUntil: 'networkidle'});
     });
 
     pagesTest('PASS: goto() fails when the page takes longer than navigatyionTimepout', async ( {page} ) => {
+        await epic('Timeouts');
+        await feature('Navigation Timeout');
+        await story('Per-call timeout overrides navigationTimeout');
+        await severity(Severity.MINOR);
+        await description('Verifies goto() succeeds on a slow page when given a longer per-call timeout.');
+
         await page.goto('/products?delay=6000', { waitUntil: 'networkidle', timeout: 10000 });
     });
 });
@@ -44,10 +57,22 @@ const test = pagesTest.extend<{
 
 test.describe('navigation timeout', () => {
     test.fail('a fixture fails when its setup is slower than its own timeout', async ({ loadedProducts }) => {
+        await epic('Timeouts');
+        await feature('Fixture Timeout');
+        await story('Fixture setup exceeds its own timeout');
+        await severity(Severity.MINOR);
+        await description('Expected failure: a fixture fails when its setup takes longer than its own timeout.');
+
         await expect(loadedProducts.resultsSummary).toHaveText('Showing 1–12 of 40 products');
     });
 
     test('a fixture pass when its setup is longer than its own timeout', async ({ slowLoadedProducts }) => {
+        await epic('Timeouts');
+        await feature('Fixture Timeout');
+        await story('Fixture setup fits within its own timeout');
+        await severity(Severity.MINOR);
+        await description('Verifies a slow fixture passes when its own timeout is long enough.');
+
         await expect(slowLoadedProducts.resultsSummary).toHaveText('Showing 1–12 of 40 products');
     });
 });
