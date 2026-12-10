@@ -8,6 +8,10 @@ import { RegisterPage } from '../pages/RegisterPage';
 import { ProductDetailPage } from '../pages/ProductDetailPage';
 import { SizeGuidePage } from '../pages/SizeGuidePage';
 import { CheckoutPage } from '../pages/CheckoutPage';
+import { CartPage } from '../pages/CartPage';
+import { AdminPage } from '../pages/AdminPage';
+import { AccessDeniedPage } from '../pages/AccessDeniedPage';
+import { OrdersApi } from '../api/OrdersApi';
 
 type PageObjects = {
     loginPage: LoginPage,
@@ -19,6 +23,11 @@ type PageObjects = {
     productDetailPage: ProductDetailPage,
     sizeGuidePage: SizeGuidePage,
     checkoutPage: CheckoutPage,
+    cartPage: CartPage,
+    adminPage: AdminPage,
+    accessDeniedPage: AccessDeniedPage,
+    /** OrdersApi on page.request: it shares the browser's cookies, so it calls the API as the logged-in user. */
+    browserOrdersApi: OrdersApi,
 }
 
 export const test = base.extend<PageObjects>({
@@ -48,5 +57,18 @@ export const test = base.extend<PageObjects>({
     },
     checkoutPage: async({ page }, use) => {
         await use(new CheckoutPage(page))
+    },
+    cartPage: async({ page }, use) => {
+        await use(new CartPage(page))
+    },
+    adminPage: async({ page }, use) => {
+        await use(new AdminPage(page))
+    },
+    accessDeniedPage: async({ page }, use) => {
+        await use(new AccessDeniedPage(page))
+    },
+    // page.request's baseURL is the app root, so the API paths need the 'api/v1/' prefix.
+    browserOrdersApi: async({ page }, use) => {
+        await use(new OrdersApi(page.request, 'api/v1/'))
     },
 });

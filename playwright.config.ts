@@ -1,4 +1,5 @@
 import { defineConfig, devices, type ReporterDescription } from '@playwright/test';
+import { env } from './src/utils/env';
 
 /**
  * Read environment variables from file.
@@ -36,7 +37,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('')`. */
-    baseURL: process.env.BASE_URL ?? 'http://localhost:3000',
+    baseURL: env.BASE_URL,
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
@@ -47,29 +48,40 @@ export default defineConfig({
   },
 
   /* Configure projects for major browsers */
+  /* *.api.spec.ts files only talk to the REST API: they run once, in the 'api' project, with no browser. */
   projects: [
     {
+      name: 'api',
+      testMatch: /.*\.api\.spec\.ts/,
+    },
+
+    {
       name: 'chromium',
+      testIgnore: /.*\.api\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
 
     {
       name: 'firefox',
+      testIgnore: /.*\.api\.spec\.ts/,
       use: { ...devices['Desktop Firefox'] },
     },
 
     {
       name: 'webkit',
+      testIgnore: /.*\.api\.spec\.ts/,
       use: { ...devices['Desktop Safari'] },
     },
 
     /* Test against mobile viewports. */
     {
       name: 'Mobile Chrome',
+      testIgnore: /.*\.api\.spec\.ts/,
       use: { ...devices['Pixel 5'] },
     },
     {
       name: 'Mobile Safari',
+      testIgnore: /.*\.api\.spec\.ts/,
       use: { ...devices['iPhone 12'] },
     },
 

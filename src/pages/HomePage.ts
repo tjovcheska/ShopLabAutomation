@@ -16,6 +16,10 @@ export class HomePage extends BasePage {
         await this.page.goto('/');
     }
 
+    async expectLoaded(): Promise<void> {
+        await expect(this.page).toHaveURL('/');
+    }
+
     async search(term: string): Promise<void> {
         await this.header.search(term);
     }

@@ -1,5 +1,4 @@
 import { expect, Locator, Page } from "@playwright/test";
-import { execArgv } from "node:process";
 
 export class Header {
 
@@ -9,15 +8,23 @@ export class Header {
     readonly productsMenuLink: Locator;
     readonly cartLink: Locator;
     readonly cartCount: Locator;
+    readonly loginLink: Locator;
+    readonly accountLink: Locator;
+    readonly logoutButton: Locator;
 
-    constructor(page: Page) {
+    constructor(readonly page: Page) {
+        const banner = page.getByRole('banner');
         this.searchBox = page.getByRole('combobox', { name: 'Search Products' });
         this.searchButton = page.getByRole('search').getByRole('button', { name: 'Search'});
         this.categoryMenu = page.getByRole('list', { name: 'Product categories'});
         this.productsMenuLink = page.getByRole('link', { name: /^Products/});
         // The accessible name carries the count ("Cart, 2 items"), so match any count.
-        this.cartLink = page.getByRole('banner').getByRole('link', { name: /^Cart, \d+ items?$/ });
+        this.cartLink = banner.getByRole('link', { name: /^Cart, \d+ items?$/ });
         this.cartCount = this.cartLink.getByTestId('cart-count');
+        // "Log in" is also the page heading, form and button on /login: scope to the banner.
+        this.loginLink = banner.getByRole('link', { name: 'Log in', exact: true });
+        this.accountLink = banner.getByRole('link', { name: 'Account', exact: true });
+        this.logoutButton = banner.getByRole('button', { name: 'Log out' });
     }
 
     async search(term: string): Promise<void> {
@@ -46,9 +53,26 @@ export class Header {
         return this.categoryMenu.getByRole('link', { name, exact: true});
     }
 
+    /** Logs out and waits for the redirect to the home page. */
+    async logout(): Promise<void> {
+        await this.logoutButton.click();
+        await expect(this.loginLink).toBeVisible();
+    }
+
     async expectCartCount(count: number): Promise<void> {
         await expect(this.cartCount).toHaveText(String(count));
         await expect(this.cartLink).toHaveAccessibleName(`Cart, ${count} item${count === 1 ? '' : 's'}`);
     }
 
+    async expectLoggedIn(): Promise<void> {
+        await expect(this.accountLink).toBeVisible();
+        await expect(this.logoutButton).toBeVisible();
+        await expect(this.loginLink).toBeHidden();
+    }
+
+    async expectLoggedOut(): Promise<void> {
+        await expect(this.loginLink).toBeVisible();
+        await expect(this.accountLink).toBeHidden();
+        await expect(this.logoutButton).toBeHidden();
+    }
 }
