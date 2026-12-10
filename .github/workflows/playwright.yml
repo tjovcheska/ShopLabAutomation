@@ -1,27 +1,187 @@
 name: Playwright Tests
+
+# When the workflow runs: every push to main, every PR into main,
+# and on demand from the Actions tab ("Run workflow" button).
 on:
   push:
-    branches: [ main, master ]
+    branches: [main]
   pull_request:
-    branches: [ main, master ]
+    branches: [main]
+  workflow_dispatch:
+
+# One run per branch/PR at a time: a new push cancels the run that is
+# still going for the same ref, so we don't pay for outdated results.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: the jobs only need to read the code.
+permissions:
+  contents: read
+
 jobs:
   test:
-    timeout-minutes: 60
+    name: Tests (shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    # Sharding: the suite is split across 4 machines that run in parallel.
+    # fail-fast: false keeps the other shards running when one fails,
+    # so the merged report shows every failure, not just the first.
+    strategy:
+      fail-fast: false
+      matrix:
+        shardIndex: [1, 2, 3, 4]
+        shardTotal: [4]
+
+    # Available to every step. playwright.config.ts reads BASE_URL;
+    # the tests read the credentials from process.env. GitHub masks
+    # secret values (*** in the logs), and we never echo them.
+    env:
+      BASE_URL: http://localhost:3000
+      TEST_USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+      TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+      # ShopLab settings. A fixed session secret is fine: this is a
+      # throwaway practice server that only lives for the length of the job.
+      DATABASE_URL: file:./dev.db
+      SESSION_SECRET: shoplab-ci-practice-secret
+      TEST_HOOKS_ENABLED: "true"
+      CHAOS_DELAY_MS: "0"
+      CHAOS_FLAKY_PERCENT: "0"
+      NEXT_TELEMETRY_DISABLED: "1"
+
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
-    - name: Install dependencies
-      run: npm ci
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
-    - name: Run Playwright tests
-      run: npx playwright test
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: playwright-report
-        path: playwright-report/
-        retention-days: 30
+      # Get the repository's code onto the runner.
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      # The app under test lives in its own (public) repo. Check it out into
+      # ./shoplab so the runner can start it on localhost:3000.
+      - name: Check out ShopLab
+        uses: actions/checkout@v7
+        with:
+          repository: tjovcheska/ShopLab
+          path: shoplab
+
+      # Install Node 22 (ShopLab requires >= 22) and cache ~/.npm, keyed on
+      # both lockfiles, so later runs download packages from the cache.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            shoplab/package-lock.json
+
+      # npm ci installs exactly what package-lock.json says (and fails if
+      # it is out of date with package.json): reproducible installs for CI.
+      - name: Install dependencies
+        run: npm ci
+
+      # Only the engines the projects in playwright.config.ts use:
+      # chromium (Desktop Chrome, Mobile Chrome), firefox, and webkit
+      # (Desktop Safari, Mobile Safari). --with-deps also installs the
+      # Linux libraries the browsers need.
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      # Install ShopLab's packages (postinstall also generates the Prisma client).
+      - name: Install ShopLab
+        working-directory: shoplab
+        run: npm ci
+
+      # Create a fresh SQLite database, load the seed data (Alice, Bob,
+      # products...) and build the production server. The production build
+      # is steadier than `npm run dev` for long test runs (see ShopLab README).
+      - name: Set up ShopLab database and build
+        working-directory: shoplab
+        run: |
+          npx prisma migrate deploy
+          npx prisma db seed
+          npm run build
+
+      # Start ShopLab in the background so the next steps can run; its output
+      # goes to shoplab.log (uploaded if the job fails).
+      - name: Start ShopLab
+        working-directory: shoplab
+        run: nohup npm start > ../shoplab.log 2>&1 &
+
+      # Wait (up to 60 s) until the health endpoint answers, so the first
+      # test doesn't hit a server that is still starting.
+      - name: Wait for ShopLab to be ready
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf "$BASE_URL/api/test/health" && exit 0
+            sleep 1
+          done
+          echo "ShopLab did not start in time:"; cat shoplab.log; exit 1
+
+      # Run this machine's quarter of the suite. With CI=true (set by GitHub),
+      # the config switches to the blob reporter, 2 retries and forbidOnly.
+      - name: Run Playwright tests
+        run: npx playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+
+      # Hand this shard's blob report to the merge-reports job. Runs even when
+      # tests fail (that's when the report matters most), but not on cancel.
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-${{ matrix.shardIndex }}
+          path: blob-report/
+          retention-days: 1
+
+      # Traces, screenshots and videos of failed tests, plus the ShopLab
+      # server log, for debugging. Only uploaded when this job failed.
+      - name: Upload test results (traces, screenshots, videos)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.shardIndex }}
+          path: |
+            test-results/
+            shoplab.log
+          retention-days: 14
+
+  merge-reports:
+    name: Merge reports
+    # Wait for all shards, then run whether they passed or failed
+    # (but not if the run was cancelled).
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+
+    steps:
+      # merge-reports needs the project's playwright.config.ts and package versions.
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Download every shard's blob report into one folder.
+      - name: Download blob reports
+        uses: actions/download-artifact@v8
+        with:
+          path: all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+
+      # Combine the 4 blob reports into one HTML report (./playwright-report).
+      - name: Merge into one HTML report
+        run: npx playwright merge-reports --reporter html ./all-blob-reports
+
+      # The report people actually open: one place for the whole run.
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
