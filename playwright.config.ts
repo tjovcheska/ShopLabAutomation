@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type ReporterDescription } from '@playwright/test';
 
 /**
  * Read environment variables from file.
@@ -11,6 +11,12 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
+const allureReporter: ReporterDescription = ['allure-playwright', {
+  detail: true,
+  outputFolder: 'allure-results',
+  suiteTitle: false,
+}];
+
 export default defineConfig({
   testDir: './tests',
   /* Run tests in files in parallel */
@@ -23,15 +29,10 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   /* On CI each shard writes a blob report; the merge-reports job turns them into one HTML report. */
+  /* Allure runs everywhere; on CI each shard's allure-results/ is uploaded and merged too. */
   reporter: process.env.CI
-    ? [['blob'], ['list']]
-    : [['html'],
-      ['allure-playwright', {
-        detail: true,
-        outputFolder: 'allure-results',
-        suiteTitle: false,
-      }],
-    ],
+    ? [['blob'], ['list'], allureReporter]
+    : [['html'], allureReporter],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('')`. */
